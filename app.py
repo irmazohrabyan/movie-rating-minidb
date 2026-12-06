@@ -155,11 +155,22 @@ with tab_search:
 # --- TAB 2: CRUD OPERATIONS ---
 with tab_crud:
     st.subheader("Manage Rating Records")
+
+    if "crud_feedback" not in st.session_state:
+        st.session_state["crud_feedback"] = None
+    if "get_result" not in st.session_state:
+        st.session_state["get_result"] = None
+
+    def clear_crud_feedback():
+        st.session_state["crud_feedback"] = None
+        st.session_state["get_result"] = None
+
     crud_action = st.radio(
         "Select operation:",
         ["Get", "Insert", "Update", "Delete"],
         horizontal=True,
-        key="crud_action"
+        key="crud_action",
+        on_change=clear_crud_feedback
     )
 
     if crud_action == "Get":
@@ -167,9 +178,11 @@ with tab_crud:
         if st.button("Lookup Record", key="btn_get"):
             rec = db.get(int(rid))
             if rec is not None:
-                st.json(rec)
+                st.session_state["get_result"] = rec
+                st.session_state["crud_feedback"] = ("success", f"Found record for Rating ID {int(rid)}.")
             else:
-                st.warning("No record found with Rating ID " + str(int(rid)) + ".")
+                st.session_state["get_result"] = None
+                st.session_state["crud_feedback"] = ("warning", f"No record found with Rating ID {int(rid)}.")
 
     elif crud_action == "Insert":
         c1, c2 = st.columns(2)
@@ -187,32 +200,42 @@ with tab_crud:
 
         if st.button("Insert Record", key="btn_insert"):
             if not new_title.strip():
-                st.warning("Please enter a movie title before inserting.")
+                st.session_state["crud_feedback"] = ("warning", "Please enter a movie title before inserting.")
             else:
                 try:
                     related_list = [
                         int(x.strip()) for x in related_input.split(",") if x.strip()
                     ]
                 except ValueError:
-                    st.error("Related Movie IDs must be comma-separated whole numbers (e.g., 1, 260).")
-                    st.stop()
+                    st.session_state["crud_feedback"] = (
+                        "error",
+                        "Related Movie IDs must be comma-separated whole numbers (e.g., 1, 260)."
+                    )
+                    related_list = None
 
-                record = {
-                    "rating_id": int(new_rid),
-                    "movie_id": int(new_mid),
-                    "title": new_title.strip(),
-                    "release_year": int(new_year),
-                    "genre": new_genre.strip(),
-                    "rating": int(new_rating),
-                    "related_movies": related_list
-                }
-                if db.insert(record):
-                    st.session_state["last_rid"] = int(new_rid)
-                    qe.__init__(db)
-                    graph.__init__(db)
-                    st.success("Record " + str(int(new_rid)) + " inserted successfully!")
-                else:
-                    st.error("Rating ID " + str(int(new_rid)) + " already exists.")
+                if related_list is not None:
+                    record = {
+                        "rating_id": int(new_rid),
+                        "movie_id": int(new_mid),
+                        "title": new_title.strip(),
+                        "release_year": int(new_year),
+                        "genre": new_genre.strip(),
+                        "rating": int(new_rating),
+                        "related_movies": related_list
+                    }
+                    if db.insert(record):
+                        st.session_state["last_rid"] = int(new_rid)
+                        qe.__init__(db)
+                        graph.__init__(db)
+                        st.session_state["crud_feedback"] = (
+                            "success",
+                            f"Inserted '{format_title(new_title.strip())}' (Rating ID {int(new_rid)}, Movie ID {int(new_mid)})."
+                        )
+                    else:
+                        st.session_state["crud_feedback"] = (
+                            "error",
+                            f"Rating ID {int(new_rid)} already exists."
+                        )
 
     elif crud_action == "Update":
         default_upd = st.session_state.get("last_rid", 1)
@@ -223,9 +246,15 @@ with tab_crud:
             if db.update(int(upd_rid), new_year=int(upd_year), new_rating=int(upd_rating)):
                 qe.__init__(db)
                 graph.__init__(db)
-                st.success("Record " + str(int(upd_rid)) + " updated!")
+                st.session_state["crud_feedback"] = (
+                    "success",
+                    f"Updated Rating ID {int(upd_rid)} (Year: {int(upd_year)}, Rating: {int(upd_rating)})."
+                )
             else:
-                st.warning("No record found with Rating ID " + str(int(upd_rid)) + ".")
+                st.session_state["crud_feedback"] = (
+                    "warning",
+                    f"No record found with Rating ID {int(upd_rid)}."
+                )
 
     elif crud_action == "Delete":
         default_del = st.session_state.get("last_rid", 1)
@@ -234,9 +263,27 @@ with tab_crud:
             if db.delete(int(del_rid)):
                 qe.__init__(db)
                 graph.__init__(db)
-                st.success("Record " + str(int(del_rid)) + " deleted!")
+                st.session_state["crud_feedback"] = (
+                    "success",
+                    f"Deleted Rating ID {int(del_rid)}."
+                )
             else:
-                st.warning("No record found with Rating ID " + str(int(del_rid)) + ".")
+                st.session_state["crud_feedback"] = (
+                    "warning",
+                    f"No record found with Rating ID {int(del_rid)}."
+                )
+
+    if st.session_state["crud_feedback"] is not None:
+        msg_type, msg_text = st.session_state["crud_feedback"]
+        if msg_type == "success":
+            st.success(msg_text)
+        elif msg_type == "warning":
+            st.warning(msg_text)
+        elif msg_type == "error":
+            st.error(msg_text)
+
+    if crud_action == "Get" and st.session_state["get_result"] is not None:
+        st.json(st.session_state["get_result"])
 
 
 # --- TAB 3: ANALYTICS & CHARTS ---
