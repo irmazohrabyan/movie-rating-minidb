@@ -214,28 +214,40 @@ with tab_crud:
                     related_list = None
 
                 if related_list is not None:
-                    record = {
-                        "rating_id": int(new_rid),
-                        "movie_id": int(new_mid),
-                        "title": new_title.strip(),
-                        "release_year": int(new_year),
-                        "genre": new_genre.strip(),
-                        "rating": int(new_rating),
-                        "related_movies": related_list
-                    }
-                    if db.insert(record):
-                        st.session_state["last_rid"] = int(new_rid)
-                        qe.__init__(db)
-                        graph.__init__(db)
-                        st.session_state["crud_feedback"] = (
-                            "success",
-                            f"Inserted '{format_title(new_title.strip())}' (Rating ID {int(new_rid)}, Movie ID {int(new_mid)})."
-                        )
-                    else:
+                    mid = int(new_mid)
+                    missing_ids = [
+                        r_id for r_id in related_list
+                        if r_id != mid and db.movies.get(r_id) is None
+                    ]
+                    if missing_ids:
                         st.session_state["crud_feedback"] = (
                             "error",
-                            f"Rating ID {int(new_rid)} already exists."
+                            f"Cannot insert: Related Movie ID(s) {missing_ids} do not exist in the database."
                         )
+                    else:
+                        clean_related = list(dict.fromkeys(r_id for r_id in related_list if r_id != mid))
+                        record = {
+                            "rating_id": int(new_rid),
+                            "movie_id": mid,
+                            "title": new_title.strip(),
+                            "release_year": int(new_year),
+                            "genre": new_genre.strip(),
+                            "rating": int(new_rating),
+                            "related_movies": clean_related
+                        }
+                        if db.insert(record):
+                            st.session_state["last_rid"] = int(new_rid)
+                            qe.__init__(db)
+                            graph.__init__(db)
+                            st.session_state["crud_feedback"] = (
+                                "success",
+                                f"Inserted '{format_title(new_title.strip())}' (Rating ID {int(new_rid)}, Movie ID {mid})."
+                            )
+                        else:
+                            st.session_state["crud_feedback"] = (
+                                "error",
+                                f"Rating ID {int(new_rid)} already exists."
+                            )
 
     elif crud_action == "Update":
         default_upd = st.session_state.get("last_rid", 1)
