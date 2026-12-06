@@ -130,9 +130,6 @@ class Storage:
         self._add_to_indexes(record) # Updating the hash map
         return True
 
-        self._add_to_indexes(record) # Updating the hash map
-        return True
-
     def delete(self, rating_id):
         record = self.records.remove(rating_id)
         if record is None:
