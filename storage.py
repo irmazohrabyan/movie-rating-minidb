@@ -88,7 +88,7 @@ class Storage:
         self._add_to_indexes(record)
         return True
 
-    def update(self, rating_id, new_year=None, new_rating=None):
+    def update(self, rating_id, new_year=None, new_rating=None, new_title=None, new_genre=None, new_related=None):
         record = self.records.get(rating_id)
         if record is None:
             return False
