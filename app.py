@@ -27,6 +27,12 @@ def init_system():
     graph = MovieGraph(db)
     return db, qe, analytics, graph
 
+def format_title(title):
+    for article in (", The", ", A", ", An"):
+        if title.endswith(article):
+            return f"{article[2:]} {title[:-len(article)]}"
+    return title
+
 
 db, qe, analytics, graph = init_system()
 
@@ -48,31 +54,37 @@ with tab_search:
         "Filter by Genre",
         "Filter by Year Range (AVL Tree)",
         "Filter by Rating Range (AVL Tree)"
-    ])
+    ], key="search_mode")
 
     results = []
+    searched = False
+
     if mode == "Search by Title":
-        title_input = st.text_input("Enter exact movie title:")
+        title_input = st.text_input("Enter exact movie title:", key="title_input")
         if title_input:
-            results = qe.search_by_title(title_input)
+            searched = True
+            results = qe.search_by_title(title_input.strip())
 
     elif mode == "Filter by Genre":
-        genre_input = st.text_input("Enter genre (e.g., Drama, Comedy, Action):")
+        genre_input = st.text_input("Enter genre (e.g., Drama, Comedy, Action):", key="genre_input")
         if genre_input:
-            results = qe.filter_by_genre(genre_input)
+            searched = True
+            results = qe.filter_by_genre(genre_input.strip())
 
     elif mode == "Filter by Year Range (AVL Tree)":
         col1, col2 = st.columns(2)
-        start_y = col1.number_input("Start Year", value=1990, step=1)
-        end_y = col2.number_input("End Year", value=2000, step=1)
+        start_y = col1.number_input("Start Year", value=1990, step=1, key="start_y")
+        end_y = col2.number_input("End Year", value=2000, step=1, key="end_y")
         if st.button("Run Year Range Query"):
+            searched = True
             results = qe.filter_by_year(int(start_y), int(end_y))
 
     elif mode == "Filter by Rating Range (AVL Tree)":
         col1, col2 = st.columns(2)
-        min_r = col1.number_input("Min Rating", min_value=1, max_value=5, value=4)
-        max_r = col2.number_input("Max Rating", min_value=1, max_value=5, value=5)
+        min_r = col1.number_input("Min Rating", min_value=1, max_value=5, value=4, key="min_r")
+        max_r = col2.number_input("Max Rating", min_value=1, max_value=5, value=5, key="max_r")
         if st.button("Run Rating Range Query"):
+            searched = True
             results = qe.filter_by_rating(int(min_r), int(max_r))
 
     if len(results) > 0:
@@ -81,65 +93,82 @@ with tab_search:
         is_reverse = True if order == "Descending" else False
 
         sorted_results = qe.sort_by(results, key=sort_key, reverse=is_reverse)
+        display_results = [
+            {**row, "title": format_title(row["title"])}
+            for row in sorted_results[:50]
+        ]
         st.write("Found " + str(len(sorted_results)) + " matching records (showing top 50):")
-        st.dataframe(sorted_results[:50], use_container_width=True)
+        st.dataframe(display_results, use_container_width=True)
+    elif searched:
+        st.warning("No matching records found. Check spelling/capitalization or try a wider range.")
 
 # --- TAB 2: CRUD OPERATIONS ---
 with tab_crud:
     st.subheader("Manage Rating Records")
-    crud_action = st.radio("Select operation:", ["Get", "Insert", "Update", "Delete"], horizontal=True)
+    crud_action = st.radio(
+        "Select operation:",
+        ["Get", "Insert", "Update", "Delete"],
+        horizontal=True,
+        key="crud_action"
+    )
 
     if crud_action == "Get":
-        rid = st.number_input("Rating ID to lookup:", min_value=1, step=1)
-        if st.button("Lookup Record"):
+        rid = st.number_input("Rating ID to lookup:", min_value=1, step=1, key="get_rid")
+        if st.button("Lookup Record", key="btn_get"):
             rec = db.get(int(rid))
             if rec is not None:
                 st.json(rec)
             else:
-                st.error("Record not found.")
+                st.warning("No record found with Rating ID " + str(int(rid)) + ".")
 
     elif crud_action == "Insert":
         c1, c2 = st.columns(2)
-        new_rid = c1.number_input("New Rating ID:", min_value=1, step=1)
-        new_mid = c2.number_input("Movie ID:", min_value=1, step=1)
-        new_title = st.text_input("Title:")
+        new_rid = c1.number_input("New Rating ID:", min_value=1, step=1, key="ins_rid")
+        new_mid = c2.number_input("Movie ID:", min_value=1, step=1, key="ins_mid")
+        new_title = st.text_input("Title:", key="ins_title")
         c3, c4, c5 = st.columns(3)
-        new_year = c3.number_input("Release Year:", value=2000, step=1)
-        new_genre = c4.text_input("Genre (e.g., Drama|Romance):")
-        new_rating = c5.number_input("Rating (1-5):", min_value=1, max_value=5, value=5)
+        new_year = c3.number_input("Release Year:", value=2000, step=1, key="ins_year")
+        new_genre = c4.text_input("Genre (e.g., Drama|Romance):", key="ins_genre")
+        new_rating = c5.number_input("Rating (1-5):", min_value=1, max_value=5, value=5, key="ins_rating")
 
-        if st.button("Insert Record"):
-            record = {
-                "rating_id": int(new_rid),
-                "movie_id": int(new_mid),
-                "title": new_title,
-                "release_year": int(new_year),
-                "genre": new_genre,
-                "rating": int(new_rating),
-                "related_movies": []
-            }
-            if db.insert(record):
-                st.success("Record inserted successfully!")
+        if st.button("Insert Record", key="btn_insert"):
+            if not new_title.strip():
+                st.warning("Please enter a movie title before inserting.")
             else:
-                st.error("Rating ID already exists.")
+                record = {
+                    "rating_id": int(new_rid),
+                    "movie_id": int(new_mid),
+                    "title": new_title.strip(),
+                    "release_year": int(new_year),
+                    "genre": new_genre.strip(),
+                    "rating": int(new_rating),
+                    "related_movies": []
+                }
+                if db.insert(record):
+                    st.session_state["last_rid"] = int(new_rid)
+                    st.success("Record " + str(int(new_rid)) + " inserted successfully!")
+                else:
+                    st.error("Rating ID " + str(int(new_rid)) + " already exists.")
 
     elif crud_action == "Update":
-        upd_rid = st.number_input("Rating ID to update:", min_value=1, step=1)
-        upd_year = st.number_input("New Release Year:", value=2000, step=1)
-        upd_rating = st.number_input("New Rating (1-5):", min_value=1, max_value=5, value=4)
-        if st.button("Update Record"):
+        default_upd = st.session_state.get("last_rid", 1)
+        upd_rid = st.number_input("Rating ID to update:", min_value=1, value=default_upd, step=1, key="upd_rid")
+        upd_year = st.number_input("New Release Year:", value=2000, step=1, key="upd_year")
+        upd_rating = st.number_input("New Rating (1-5):", min_value=1, max_value=5, value=4, key="upd_rating")
+        if st.button("Update Record", key="btn_update"):
             if db.update(int(upd_rid), new_year=int(upd_year), new_rating=int(upd_rating)):
-                st.success("Record updated!")
+                st.success("Record " + str(int(upd_rid)) + " updated!")
             else:
-                st.error("Rating ID not found.")
+                st.warning("No record found with Rating ID " + str(int(upd_rid)) + ".")
 
     elif crud_action == "Delete":
-        del_rid = st.number_input("Rating ID to delete:", min_value=1, step=1)
-        if st.button("Delete Record"):
+        default_del = st.session_state.get("last_rid", 1)
+        del_rid = st.number_input("Rating ID to delete:", min_value=1, value=default_del, step=1, key="del_rid")
+        if st.button("Delete Record", key="btn_delete"):
             if db.delete(int(del_rid)):
-                st.success("Record deleted!")
+                st.success("Record " + str(int(del_rid)) + " deleted!")
             else:
-                st.error("Rating ID not found.")
+                st.warning("No record found with Rating ID " + str(int(del_rid)) + ".")
 
 # --- TAB 3: ANALYTICS & CHARTS ---
 with tab_analytics:
@@ -196,14 +225,14 @@ with tab_graph:
             if start_movie is None:
                 st.error("Movie ID not found in dataset.")
             else:
-                st.info("Starting from: [" + str(start_id) + "] " + start_movie["title"])
+                st.info("Starting from: [" + str(start_id) + "] " + format_title(start_movie["title"]))
                 reachable = graph.reachable_within_hops(int(start_id), int(max_hops))
                 if len(reachable) == 0:
                     st.warning("No reachable movies found within " + str(max_hops) + " hops.")
                 else:
                     rows = []
                     for item in reachable:
-                        rows.append({"Hops": item[0], "Movie ID": item[1], "Title": item[2]})
+                        rows.append({"Hops": item[0], "Movie ID": item[1], "Title": format_title(item[2])})
                     st.dataframe(rows, use_container_width=True)
 
     elif graph_mode == "Find Shortest Path Between Two Movies":
@@ -217,4 +246,4 @@ with tab_graph:
                 st.warning("No path exists between those two movies.")
             else:
                 st.success("Shortest Path (" + str(len(path) - 1) + " hops):")
-                st.write(" ➡️ ".join(path))
+                st.write(" ➡️ ".join(format_title(t) for t in path))
