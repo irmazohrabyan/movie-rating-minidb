@@ -76,22 +76,26 @@ with tab_search:
         if search_mode == "Search by Title":
             kw = st.text_input("Enter movie title keyword:", value="Star Wars")
             if kw:
-                results = qe.search_title(kw, sort_by=sort_by, ascending=ascending)
+                fn = getattr(qe, "search_title", None) or getattr(qe, "search_by_title")
+                results = fn(kw, sort_by=sort_by, ascending=ascending)
         elif search_mode == "Filter by Genre":
             genre_kw = st.text_input("Enter genre (e.g., Action, Comedy, Drama):", value="Action")
             if genre_kw:
-                results = qe.filter_by_genre(genre_kw, sort_by=sort_by, ascending=ascending)
+                fn = getattr(qe, "filter_by_genre", None) or getattr(qe, "search_by_genre")
+                results = fn(genre_kw, sort_by=sort_by, ascending=ascending)
         elif search_mode == "Filter by Year Range (AVL Tree)":
             c1, c2 = st.columns(2)
             start_y = c1.number_input("Start Year:", min_value=1900, max_value=2030, value=1995)
             end_y = c2.number_input("End Year:", min_value=1900, max_value=2030, value=2000)
-            results = qe.filter_by_year(int(start_y), int(end_y), sort_by=sort_by, ascending=ascending)
+            fn = getattr(qe, "filter_by_year", None) or getattr(qe, "range_by_year")
+            results = fn(int(start_y), int(end_y), sort_by=sort_by, ascending=ascending)
         elif search_mode == "Filter by Rating Range (AVL Tree)":
             c1, c2 = st.columns(2)
             min_r = c1.number_input("Min Rating (1-5):", min_value=1, max_value=5, value=4)
             max_r = c2.number_input("Max Rating (1-5):", min_value=1, max_value=5, value=5)
-            results = qe.filter_by_rating(int(min_r), int(max_r), sort_by=sort_by, ascending=ascending)
-
+            fn = getattr(qe, "filter_by_rating", None) or getattr(qe, "range_by_rating")
+            results = fn(int(min_r), int(max_r), sort_by=sort_by, ascending=ascending)
+            
     st.write(f"**Found {len(results)} matching records** (showing top 100):")
     if results:
         formatted_results = [
