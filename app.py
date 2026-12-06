@@ -252,21 +252,86 @@ with tab_crud:
     elif crud_action == "Update":
         default_upd = st.session_state.get("last_rid", 1)
         upd_rid = st.number_input("Rating ID to update:", min_value=1, value=default_upd, step=1, key="upd_rid")
-        upd_year = st.number_input("New Release Year:", value=2000, step=1, key="upd_year")
-        upd_rating = st.number_input("New Rating (1-5):", min_value=1, max_value=5, value=4, key="upd_rating")
-        if st.button("Update Record", key="btn_update"):
-            if db.update(int(upd_rid), new_year=int(upd_year), new_rating=int(upd_rating)):
-                qe.__init__(db)
-                graph.__init__(db)
-                st.session_state["crud_feedback"] = (
-                    "success",
-                    f"Updated Rating ID {int(upd_rid)} (Year: {int(upd_year)}, Rating: {int(upd_rating)})."
-                )
-            else:
-                st.session_state["crud_feedback"] = (
-                    "warning",
-                    f"No record found with Rating ID {int(upd_rid)}."
-                )
+        existing_rec = db.get(int(upd_rid))
+
+        if existing_rec is None:
+            st.info(f"Enter an existing Rating ID to load its current fields (ID {int(upd_rid)} not found).")
+        else:
+            st.caption(
+                f"Editing Movie ID **{existing_rec['movie_id']}** — current: "
+                f"**{format_title(existing_rec['title'])}** ({existing_rec['release_year']}), "
+                f"Rating: **{existing_rec['rating']}**"
+            )
+            upd_title = st.text_input("Title:", value=existing_rec["title"], key=f"upd_title_{int(upd_rid)}")
+            c1, c2, c3 = st.columns(3)
+            upd_year = c1.number_input(
+                "Release Year:",
+                value=int(existing_rec["release_year"]),
+                step=1,
+                key=f"upd_year_{int(upd_rid)}"
+            )
+            upd_genre = c2.text_input(
+                "Genre (e.g., Drama|Romance):",
+                value=existing_rec.get("genre", ""),
+                key=f"upd_genre_{int(upd_rid)}"
+            )
+            upd_rating = c3.number_input(
+                "Rating (1-5):",
+                min_value=1,
+                max_value=5,
+                value=int(existing_rec["rating"]),
+                key=f"upd_rating_{int(upd_rid)}"
+            )
+            movie_obj = db.movies.get(int(existing_rec["movie_id"]))
+            current_rel = movie_obj.get("related_movies", []) if movie_obj is not None else existing_rec.get("related_movies", [])
+            current_rel_str = ", ".join(str(x) for x in current_rel)
+            upd_related_input = st.text_input(
+                "Related Movie IDs (comma-separated):",
+                value=current_rel_str,
+                key=f"upd_rel_{int(upd_rid)}"
+            )
+
+            if st.button("Update Record", key="btn_update"):
+                if not upd_title.strip():
+                    st.session_state["crud_feedback"] = ("warning", "Title cannot be empty.")
+                else:
+                    try:
+                        rel_list = [int(x.strip()) for x in upd_related_input.split(",") if x.strip()]
+                    except ValueError:
+                        st.session_state["crud_feedback"] = (
+                            "error",
+                            "Related Movie IDs must be comma-separated whole numbers."
+                        )
+                        rel_list = None
+
+                    if rel_list is not None:
+                        mid = int(existing_rec["movie_id"])
+                        missing_ids = [r_id for r_id in rel_list if r_id != mid and db.movies.get(r_id) is None]
+                        if missing_ids:
+                            st.session_state["crud_feedback"] = (
+                                "error",
+                                f"Cannot update: Related Movie ID(s) {missing_ids} do not exist."
+                            )
+                        elif db.update(
+                            int(upd_rid),
+                            new_year=int(upd_year),
+                            new_rating=int(upd_rating),
+                            new_title=upd_title.strip(),
+                            new_genre=upd_genre.strip(),
+                            new_related=rel_list
+                        ):
+                            qe.__init__(db)
+                            graph.__init__(db)
+                            st.session_state["crud_feedback"] = (
+                                "success",
+                                f"Updated Rating ID {int(upd_rid)} ('{format_title(upd_title.strip())}', "
+                                f"Year: {int(upd_year)}, Rating: {int(upd_rating)})."
+                            )
+                        else:
+                            st.session_state["crud_feedback"] = (
+                                "warning",
+                                f"No record found with Rating ID {int(upd_rid)}."
+                            )
 
     elif crud_action == "Delete":
         default_del = st.session_state.get("last_rid", 1)
