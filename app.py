@@ -1,6 +1,6 @@
 import streamlit as st
 from storage import Storage
-from query import QueryEngine
+from query_engine import QueryEngine
 from analytics import Analytics
 from graph import MovieGraph
 
