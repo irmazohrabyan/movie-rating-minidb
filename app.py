@@ -420,7 +420,7 @@ with tab_graph:
                 st.error("Movie ID not found in dataset.")
             else:
                 st.info("Starting from: [" + str(start_id) + "] " + format_title(start_movie["title"]))
-                reachable = graph.reachable_within_hops(int(start_id), int(max_hops))
+                reachable = sorted(graph.reachable_within_hops(int(start_id), int(max_hops)))
                 if len(reachable) == 0:
                     st.warning("No reachable movies found within " + str(max_hops) + " hops.")
                 else:
