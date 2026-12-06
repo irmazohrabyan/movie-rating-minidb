@@ -68,6 +68,14 @@ def refresh():
     st.session_state["data_version"] += 1   # makes the cached charts/tables refresh
 
 
+def choose_count(total, label):
+    """Number box: how many results to show. Default 50, maximum = number found."""
+    if total == 0:
+        return 0
+    return int(st.number_input(label, min_value=1, max_value=total,
+                               value=min(50, total), step=1))
+
+
 def parse_ids(text):
     """'1, 260, 1196' -> [1, 260, 1196]; returns None if the text is invalid."""
     try:
@@ -163,9 +171,10 @@ with tab_search:
     elif len(results) > MAX_SORT:
         st.caption("More than " + str(MAX_SORT) + " results, so they are not sorted.")
 
-    st.write("**Found " + str(len(results)) + " matching records** (showing the first 100):")
+    st.write("**Found " + str(len(results)) + " matching records**")
     if results:
-        st.dataframe(format_rows(results[:100]), width="stretch")
+        show_n = choose_count(len(results), "How many results to show (max = number found):")
+        st.dataframe(format_rows(results[:show_n]), width="stretch")
 
 # =============== TAB 2: CRUD ===============
 with tab_crud:
@@ -180,7 +189,7 @@ with tab_crud:
     # ---------- GET ----------
     if crud_action == "Get":
         rid = st.number_input("Enter Rating ID:", min_value=1,
-                              value=int(st.session_state["last_rid"]), step=1, key="get_rid")
+                              value=int(st.session_state["last_rid"]), step=1, key="get_rid", on_change=clear_crud_feedback)
         if st.button("Fetch Record"):
             rec = db.get(int(rid))
             if rec:
@@ -214,7 +223,7 @@ with tab_crud:
                 set_feedback("error", "Related Movie IDs must be comma-separated whole numbers.")
             elif missing_movie_ids(related_list, mid):
                 set_feedback("error", "Cannot insert: Related Movie ID(s) "
-                             + str(missing_movie_ids(related_list, mid)) + " do not exist.")
+                             + str(missing_movie_ids(related_list, mid)) + " do not exist in the database.")
             else:
                 clean_related = list(dict.fromkeys(i for i in related_list if i != mid))
                 record = {
@@ -230,14 +239,16 @@ with tab_crud:
                     st.session_state["last_rid"] = int(new_rid)
                     refresh()
                     set_feedback("success", "Inserted '" + format_title(new_title.strip())
-                                 + "' (Rating ID " + str(int(new_rid)) + ", Movie ID " + str(mid) + ").")
+                                 + "' (Rating ID " + str(int(new_rid)) + ", Movie ID " + str(mid)
+                                 + ", year " + str(int(new_year)) + ", rating " + str(int(new_rating))
+                                 + ", related movies " + str(clean_related) + ").")
                 else:
-                    set_feedback("error", "Rating ID " + str(int(new_rid)) + " already exists.")
+                    set_feedback("error", "Cannot insert: Rating ID " + str(int(new_rid)) + " already exists.")
 
     # ---------- UPDATE ----------
     elif crud_action == "Update":
         upd_rid = int(st.number_input("Rating ID to Update:", min_value=1,
-                                      value=int(st.session_state["last_rid"]), step=1, key="upd_rid"))
+                                      value=int(st.session_state["last_rid"]), step=1, key="upd_rid", on_change=clear_crud_feedback))
         existing = db.get(upd_rid)
 
         if not existing:
@@ -274,47 +285,78 @@ with tab_crud:
                     set_feedback("error", "Cannot update: Related Movie ID(s) "
                                  + str(missing_movie_ids(rel_list, mid)) + " do not exist.")
                 else:
-                    # 1. remove the record from the old AVL index lists
-                    db.year_index.get(existing["release_year"]).remove(upd_rid)
-                    db.rating_index.get(existing["rating"]).remove(upd_rid)
-
-                    # 2. change the fields
-                    existing["release_year"] = int(upd_year)
-                    existing["rating"] = int(upd_rating)
-                    existing["genre"] = upd_genre.strip()
-                    if upd_title.strip():
-                        existing["title"] = upd_title.strip()
-
-                    # 3. fix the graph links that were removed (links go both ways)
                     clean_rel = list(dict.fromkeys(i for i in rel_list if i != mid))
-                    for r_id in list(current_rel):
-                        if r_id not in clean_rel:
+                    new_title_text = upd_title.strip() if upd_title.strip() else existing["title"]
+
+                    # find out what really changed
+                    changes = []
+                    if new_title_text != existing["title"]:
+                        changes.append("title: " + existing["title"] + " -> " + new_title_text)
+                    if int(upd_year) != existing["release_year"]:
+                        changes.append("year: " + str(existing["release_year"]) + " -> " + str(int(upd_year)))
+                    if upd_genre.strip() != existing["genre"]:
+                        changes.append("genre: " + existing["genre"] + " -> " + upd_genre.strip())
+                    if int(upd_rating) != existing["rating"]:
+                        changes.append("rating: " + str(existing["rating"]) + " -> " + str(int(upd_rating)))
+                    added = [i for i in clean_rel if i not in current_rel]
+                    removed = [i for i in current_rel if i not in clean_rel]
+                    if added:
+                        changes.append("related movies added: " + str(added))
+                    if removed:
+                        changes.append("related movies removed: " + str(removed))
+
+                    if not changes:
+                        set_feedback("warning", "Nothing to update: all values are the same as before.")
+                    else:
+                        # 1. remove the record from the old AVL index lists
+                        db.year_index.get(existing["release_year"]).remove(upd_rid)
+                        db.rating_index.get(existing["rating"]).remove(upd_rid)
+
+                        # 2. change the fields
+                        existing["release_year"] = int(upd_year)
+                        existing["rating"] = int(upd_rating)
+                        existing["genre"] = upd_genre.strip()
+                        existing["title"] = new_title_text
+
+                        # 3. keep the graph links in sync (links go both ways)
+                        for r_id in removed:
                             neighbour = db.movies.get(r_id)
                             if neighbour is not None and mid in neighbour.get("related_movies", []):
                                 neighbour["related_movies"].remove(mid)
+                        for r_id in added:
+                            neighbour = db.movies.get(r_id)
+                            if neighbour is not None:
+                                links = neighbour.setdefault("related_movies", [])
+                                if mid not in links:
+                                    links.append(mid)
 
-                    existing["related_movies"] = clean_rel
-                    if node is not None:
-                        node["related_movies"] = list(clean_rel)
-                        node["release_year"] = existing["release_year"]
-                        node["title"] = existing["title"]
-                        node["genre"] = existing["genre"]
+                        existing["related_movies"] = clean_rel
+                        if node is not None:
+                            node["related_movies"] = list(clean_rel)
+                            node["release_year"] = existing["release_year"]
+                            node["title"] = existing["title"]
+                            node["genre"] = existing["genre"]
 
-                    # 4. put it back into the hash map and the AVL indexes
-                    db._add_to_indexes(existing)
+                        # 4. put it back into the hash map and the AVL indexes
+                        db._add_to_indexes(existing)
 
-                    st.session_state["last_rid"] = upd_rid
-                    refresh()
-                    set_feedback("success", "Record " + str(upd_rid) + " updated successfully.")
+                        st.session_state["last_rid"] = upd_rid
+                        refresh()
+                        set_feedback("success", "Updated Rating ID " + str(upd_rid) + " ("
+                                     + format_title(existing["title"]) + "). Changes - "
+                                     + "; ".join(changes))
 
     # ---------- DELETE ----------
     elif crud_action == "Delete":
         del_rid = int(st.number_input("Rating ID to Delete:", min_value=1,
-                                      value=int(st.session_state["last_rid"]), step=1, key="del_rid"))
+                                      value=int(st.session_state["last_rid"]), step=1, key="del_rid", on_change=clear_crud_feedback))
         if st.button("Delete Record"):
-            if db.delete(del_rid):
+            old_rec = db.get(del_rid)
+            if old_rec is not None and db.delete(del_rid):
                 refresh()
-                set_feedback("success", "Deleted Rating ID " + str(del_rid) + ".")
+                set_feedback("success", "Deleted Rating ID " + str(del_rid) + " ("
+                             + format_title(old_rec["title"]) + ", " + str(old_rec["release_year"])
+                             + ", rating " + str(old_rec["rating"]) + ").")
             else:
                 set_feedback("error", "Record with Rating ID " + str(del_rid) + " not found.")
 
@@ -385,8 +427,9 @@ with tab_graph:
                     rows = []
                     for dist, mid, title in reachable:
                         rows.append({"Hops": dist, "Movie ID": mid, "Title": format_title(title)})
-                    st.write(str(len(rows)) + " movies found (showing the first 200):")
-                    st.dataframe(rows[:200], width="stretch")
+                    st.write(str(len(rows)) + " movies found")
+                    graph_n = choose_count(len(rows), "How many related movies to show (max = number found):")
+                    st.dataframe(rows[:graph_n], width="stretch")
                 else:
                     st.warning("No reachable related movies found within the given hop count.")
 
