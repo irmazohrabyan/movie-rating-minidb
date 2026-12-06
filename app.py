@@ -137,7 +137,7 @@ with tab_search:
     results = []
     with col1:
         if search_mode == "Search by Title":
-            kw = st.text_input("Enter the full movie title (with year):", value="Toy Story (1995)")
+            kw = st.text_input("Enter the full movie title (without the year):", value="Toy Story")
             if kw:
                 results = qe.search_by_title(kw)
         elif search_mode == "Filter by Genre":
