@@ -333,6 +333,47 @@ with tab_crud:
                                 f"No record found with Rating ID {int(upd_rid)}."
                             )
 
+            try:
+                            updated = db.update(
+                                int(upd_rid),
+                                new_year=int(upd_year),
+                                new_rating=int(upd_rating),
+                                new_title=upd_title.strip(),
+                                new_genre=upd_genre.strip(),
+                                new_related=rel_list
+                            )
+                        except TypeError:
+                            updated = db.update(
+                                int(upd_rid),
+                                new_year=int(upd_year),
+                                new_rating=int(upd_rating)
+                            )
+                            if updated:
+                                clean_rel = list(dict.fromkeys(r_id for r_id in rel_list if r_id != mid))
+                                existing_rec["title"] = upd_title.strip()
+                                existing_rec["genre"] = upd_genre.strip()
+                                existing_rec["related_movies"] = clean_rel
+                                movie_entry = db.movies.get(mid)
+                                if movie_entry is not None:
+                                    movie_entry["title"] = upd_title.strip()
+                                    movie_entry["release_year"] = int(upd_year)
+                                    movie_entry["genre"] = upd_genre.strip()
+                                    movie_entry["related_movies"] = clean_rel
+
+                        if updated:
+                            qe.__init__(db)
+                            graph.__init__(db)
+                            st.session_state["crud_feedback"] = (
+                                "success",
+                                f"Updated Rating ID {int(upd_rid)} ('{format_title(upd_title.strip())}', "
+                                f"Year: {int(upd_year)}, Rating: {int(upd_rating)})."
+                            )
+                        else:
+                            st.session_state["crud_feedback"] = (
+                                "warning",
+                                f"No record found with Rating ID {int(upd_rid)}."
+                            )
+
     elif crud_action == "Delete":
         default_del = st.session_state.get("last_rid", 1)
         del_rid = st.number_input("Rating ID to delete:", min_value=1, value=default_del, step=1, key="del_rid")
