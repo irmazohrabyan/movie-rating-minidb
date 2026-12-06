@@ -27,6 +27,7 @@ def init_system():
     graph = MovieGraph(db)
     return db, qe, analytics, graph
 
+
 def format_title(title):
     for article in (", The", ", A", ", An"):
         if title.endswith(article):
@@ -179,11 +180,23 @@ with tab_crud:
         new_year = c3.number_input("Release Year:", value=2000, step=1, key="ins_year")
         new_genre = c4.text_input("Genre (e.g., Drama|Romance):", key="ins_genre")
         new_rating = c5.number_input("Rating (1-5):", min_value=1, max_value=5, value=5, key="ins_rating")
+        related_input = st.text_input(
+            "Related Movie IDs (optional, comma-separated, e.g., 1, 260, 1196):",
+            key="ins_related"
+        )
 
         if st.button("Insert Record", key="btn_insert"):
             if not new_title.strip():
                 st.warning("Please enter a movie title before inserting.")
             else:
+                try:
+                    related_list = [
+                        int(x.strip()) for x in related_input.split(",") if x.strip()
+                    ]
+                except ValueError:
+                    st.error("Related Movie IDs must be comma-separated whole numbers (e.g., 1, 260).")
+                    st.stop()
+
                 record = {
                     "rating_id": int(new_rid),
                     "movie_id": int(new_mid),
@@ -191,11 +204,12 @@ with tab_crud:
                     "release_year": int(new_year),
                     "genre": new_genre.strip(),
                     "rating": int(new_rating),
-                    "related_movies": []
+                    "related_movies": related_list
                 }
                 if db.insert(record):
                     st.session_state["last_rid"] = int(new_rid)
                     qe.__init__(db)
+                    graph.__init__(db)
                     st.success("Record " + str(int(new_rid)) + " inserted successfully!")
                 else:
                     st.error("Rating ID " + str(int(new_rid)) + " already exists.")
@@ -208,6 +222,7 @@ with tab_crud:
         if st.button("Update Record", key="btn_update"):
             if db.update(int(upd_rid), new_year=int(upd_year), new_rating=int(upd_rating)):
                 qe.__init__(db)
+                graph.__init__(db)
                 st.success("Record " + str(int(upd_rid)) + " updated!")
             else:
                 st.warning("No record found with Rating ID " + str(int(upd_rid)) + ".")
@@ -218,9 +233,12 @@ with tab_crud:
         if st.button("Delete Record", key="btn_delete"):
             if db.delete(int(del_rid)):
                 qe.__init__(db)
+                graph.__init__(db)
                 st.success("Record " + str(int(del_rid)) + " deleted!")
             else:
                 st.warning("No record found with Rating ID " + str(int(del_rid)) + ".")
+
+
 # --- TAB 3: ANALYTICS & CHARTS ---
 with tab_analytics:
     st.subheader("Dataset Summary & Visualizations")
@@ -257,6 +275,7 @@ with tab_analytics:
     elif chart_choice == "Top 10 Most Rated Movies (Bar Chart)":
         analytics.plot_top_movies()
     st.pyplot(plt.gcf())
+
 
 # --- TAB 4: BFS GRAPH ---
 with tab_graph:
