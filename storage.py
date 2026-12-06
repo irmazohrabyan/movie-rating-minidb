@@ -54,6 +54,18 @@ class Storage:
         if self.movies.get(mid) is None:
             self.movies.put(mid, record)
             self.movie_ids.append(mid)
+        else:
+            existing_rel = self.movies.get(mid).setdefault("related_movies", [])
+            for r_id in record.get("related_movies", []):
+                if r_id != mid and r_id not in existing_rel:
+                    existing_rel.append(r_id)
+
+        for r_id in record.get("related_movies", []):
+            nbr_movie = self.movies.get(r_id)
+            if nbr_movie is not None and r_id != mid:
+                nbr_rel = nbr_movie.setdefault("related_movies", [])
+                if mid not in nbr_rel:
+                    nbr_rel.append(mid)
 
         year_list = self.year_index.get(year)
         if year_list is None:
