@@ -100,6 +100,35 @@ class Storage:
             record["release_year"] = new_year
         if new_rating is not None:
             record["rating"] = new_rating
+        if new_title is not None:
+            record["title"] = new_title
+        if new_genre is not None:
+            record["genre"] = new_genre
+
+        mid = record["movie_id"]
+        movie_entry = self.movies.get(mid)
+
+        if new_related is not None:
+            clean_rel = list(dict.fromkeys(r_id for r_id in new_related if r_id != mid))
+            old_rel = list(movie_entry.get("related_movies", [])) if movie_entry is not None else list(record.get("related_movies", []))
+
+            for r_id in old_rel:
+                if r_id not in clean_rel:
+                    nbr = self.movies.get(r_id)
+                    if nbr is not None and mid in nbr.get("related_movies", []):
+                        nbr["related_movies"].remove(mid)
+
+            record["related_movies"] = clean_rel
+            if movie_entry is not None:
+                movie_entry["related_movies"] = list(clean_rel)
+
+        if movie_entry is not None:
+            movie_entry["release_year"] = record["release_year"]
+            movie_entry["title"] = record["title"]
+            movie_entry["genre"] = record["genre"]
+
+        self._add_to_indexes(record) # Updating the hash map
+        return True
 
         self._add_to_indexes(record) # Updating the hash map
         return True
