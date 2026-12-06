@@ -185,20 +185,22 @@ with tab_crud:
                 st.session_state["crud_feedback"] = ("warning", f"No record found with Rating ID {int(rid)}.")
 
     elif crud_action == "Insert":
-        c1, c2 = st.columns(2)
-        new_rid = c1.number_input("New Rating ID:", min_value=1, step=1, key="ins_rid")
-        new_mid = c2.number_input("Movie ID:", min_value=1, step=1, key="ins_mid")
-        new_title = st.text_input("Title:", key="ins_title")
-        c3, c4, c5 = st.columns(3)
-        new_year = c3.number_input("Release Year:", value=2000, step=1, key="ins_year")
-        new_genre = c4.text_input("Genre (e.g., Drama|Romance):", key="ins_genre")
-        new_rating = c5.number_input("Rating (1-5):", min_value=1, max_value=5, value=5, key="ins_rating")
-        related_input = st.text_input(
-            "Related Movie IDs (optional, comma-separated, e.g., 1, 260, 1196):",
-            key="ins_related"
-        )
+        with st.form("insert_form", clear_on_submit=False):
+            c1, c2 = st.columns(2)
+            new_rid = c1.number_input("New Rating ID:", min_value=1, value=1000210, step=1, key="ins_rid")
+            new_mid = c2.number_input("Movie ID:", min_value=1, value=90001, step=1, key="ins_mid")
+            new_title = st.text_input("Title:", key="ins_title")
+            c3, c4, c5 = st.columns(3)
+            new_year = c3.number_input("Release Year:", value=2000, step=1, key="ins_year")
+            new_genre = c4.text_input("Genre (e.g., Drama|Romance):", key="ins_genre")
+            new_rating = c5.number_input("Rating (1-5):", min_value=1, max_value=5, value=5, key="ins_rating")
+            related_input = st.text_input(
+                "Related Movie IDs (optional, comma-separated, e.g., 1, 260, 1196):",
+                key="ins_related"
+            )
+            submitted_insert = st.form_submit_button("Insert Record")
 
-        if st.button("Insert Record", key="btn_insert"):
+        if submitted_insert:
             if not new_title.strip():
                 st.session_state["crud_feedback"] = ("warning", "Please enter a movie title before inserting.")
             else:
@@ -239,6 +241,7 @@ with tab_crud:
                             st.session_state["last_rid"] = int(new_rid)
                             qe.__init__(db)
                             graph.__init__(db)
+                            analytics.__init__(db, qe)
                             st.session_state["crud_feedback"] = (
                                 "success",
                                 f"Inserted '{format_title(new_title.strip())}' (Rating ID {int(new_rid)}, Movie ID {mid})."
@@ -248,7 +251,7 @@ with tab_crud:
                                 "error",
                                 f"Rating ID {int(new_rid)} already exists."
                             )
-
+                            
     elif crud_action == "Update":
         default_upd = st.session_state.get("last_rid", 1)
         upd_rid = st.number_input("Rating ID to update:", min_value=1, value=default_upd, step=1, key="upd_rid")
