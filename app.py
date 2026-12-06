@@ -106,23 +106,34 @@ with tab_search:
             custom_range = False
 
         if custom_range:
+            if "start_row" in st.session_state:
+                st.session_state["start_row"] = max(1, min(int(st.session_state["start_row"]), total_found))
+            if "end_row" in st.session_state:
+                st.session_state["end_row"] = max(1, min(int(st.session_state["end_row"]), total_found))
+                if "start_row" in st.session_state and st.session_state["end_row"] < st.session_state["start_row"]:
+                    st.session_state["end_row"] = st.session_state["start_row"]
+
             col_r1, col_r2 = st.columns(2)
             start_row = col_r1.number_input(
                 "From row:",
                 min_value=1,
-                max_value=total_found - 1,
+                max_value=total_found,
                 value=1,
                 step=1,
                 key="start_row"
             )
             end_row = col_r2.number_input(
                 "To row:",
-                min_value=int(start_row),
+                min_value=1,
                 max_value=total_found,
                 value=min(50, total_found),
                 step=1,
                 key="end_row"
             )
+
+            if end_row < start_row:
+                end_row = start_row
+
             sliced_results = sorted_results[int(start_row) - 1 : int(end_row)]
             st.write(
                 f"Found **{total_found}** matching records — showing rows **{int(start_row)}** to **{int(end_row)}**:"
@@ -138,7 +149,7 @@ with tab_search:
         st.dataframe(display_results, use_container_width=True)
     elif searched:
         st.warning("No matching records found. Check spelling/capitalization or try a wider range.")
-
+        
 # --- TAB 2: CRUD OPERATIONS ---
 with tab_crud:
     st.subheader("Manage Rating Records")
