@@ -88,19 +88,50 @@ with tab_search:
             results = qe.filter_by_rating(int(min_r), int(max_r))
 
     if len(results) > 0:
-        sort_key = st.selectbox("Sort results by:", ["rating", "release_year", "title"])
-        order = st.radio("Order:", ["Descending", "Ascending"], horizontal=True)
-        is_reverse = True if order == "Descending" else False
+        total_found = len(results)
+        col_s1, col_s2 = st.columns(2)
+        sort_key = col_s1.selectbox("Sort results by:", ["rating", "release_year", "title"], key="sort_key")
+        order = col_s2.radio("Order:", ["Descending", "Ascending"], horizontal=True, key="sort_order")
 
+        is_reverse = True if order == "Descending" else False
         sorted_results = qe.sort_by(results, key=sort_key, reverse=is_reverse)
+
+        custom_range = st.checkbox("Customize row range (default: Top 50)", value=False, key="custom_range")
+
+        if custom_range:
+            col_r1, col_r2 = st.columns(2)
+            start_row = col_r1.number_input(
+                "From row:",
+                min_value=1,
+                max_value=total_found,
+                value=1,
+                step=1,
+                key="start_row"
+            )
+            end_row = col_r2.number_input(
+                "To row:",
+                min_value=int(start_row),
+                max_value=total_found,
+                value=min(50, total_found),
+                step=1,
+                key="end_row"
+            )
+            sliced_results = sorted_results[int(start_row) - 1 : int(end_row)]
+            st.write(
+                f"Found **{total_found}** matching records — showing rows **{int(start_row)}** to **{int(end_row)}**:"
+            )
+        else:
+            sliced_results = sorted_results[:50]
+            st.write(f"Found **{total_found}** matching records (showing top {len(sliced_results)}):")
+
         display_results = [
             {**row, "title": format_title(row["title"])}
-            for row in sorted_results[:50]
+            for row in sliced_results
         ]
-        st.write("Found " + str(len(sorted_results)) + " matching records (showing top 50):")
         st.dataframe(display_results, use_container_width=True)
     elif searched:
         st.warning("No matching records found. Check spelling/capitalization or try a wider range.")
+        
 
 # --- TAB 2: CRUD OPERATIONS ---
 with tab_crud:
