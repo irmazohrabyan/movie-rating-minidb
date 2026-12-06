@@ -56,36 +56,40 @@ with tab_search:
         "Filter by Rating Range (AVL Tree)"
     ], key="search_mode")
 
-    results = []
-    searched = False
+    if "search_results" not in st.session_state:
+        st.session_state["search_results"] = []
+        st.session_state["searched"] = False
 
     if mode == "Search by Title":
         title_input = st.text_input("Enter exact movie title:", key="title_input")
         if title_input:
-            searched = True
-            results = qe.search_by_title(title_input.strip())
+            st.session_state["searched"] = True
+            st.session_state["search_results"] = qe.search_by_title(title_input.strip())
 
     elif mode == "Filter by Genre":
         genre_input = st.text_input("Enter genre (e.g., Drama, Comedy, Action):", key="genre_input")
         if genre_input:
-            searched = True
-            results = qe.filter_by_genre(genre_input.strip())
+            st.session_state["searched"] = True
+            st.session_state["search_results"] = qe.filter_by_genre(genre_input.strip())
 
     elif mode == "Filter by Year Range (AVL Tree)":
         col1, col2 = st.columns(2)
         start_y = col1.number_input("Start Year", value=1990, step=1, key="start_y")
         end_y = col2.number_input("End Year", value=2000, step=1, key="end_y")
-        if st.button("Run Year Range Query"):
-            searched = True
-            results = qe.filter_by_year(int(start_y), int(end_y))
+        if st.button("Run Year Range Query", key="btn_year"):
+            st.session_state["searched"] = True
+            st.session_state["search_results"] = qe.filter_by_year(int(start_y), int(end_y))
 
     elif mode == "Filter by Rating Range (AVL Tree)":
         col1, col2 = st.columns(2)
         min_r = col1.number_input("Min Rating", min_value=1, max_value=5, value=4, key="min_r")
         max_r = col2.number_input("Max Rating", min_value=1, max_value=5, value=5, key="max_r")
-        if st.button("Run Rating Range Query"):
-            searched = True
-            results = qe.filter_by_rating(int(min_r), int(max_r))
+        if st.button("Run Rating Range Query", key="btn_rating"):
+            st.session_state["searched"] = True
+            st.session_state["search_results"] = qe.filter_by_rating(int(min_r), int(max_r))
+
+    results = st.session_state["search_results"]
+    searched = st.session_state["searched"]
 
     if len(results) > 0:
         total_found = len(results)
@@ -96,14 +100,17 @@ with tab_search:
         is_reverse = True if order == "Descending" else False
         sorted_results = qe.sort_by(results, key=sort_key, reverse=is_reverse)
 
-        custom_range = st.checkbox("Customize row range (default: Top 50)", value=False, key="custom_range")
+        if total_found > 1:
+            custom_range = st.checkbox("Customize row range (default: Top 50)", value=False, key="custom_range")
+        else:
+            custom_range = False
 
         if custom_range:
             col_r1, col_r2 = st.columns(2)
             start_row = col_r1.number_input(
                 "From row:",
                 min_value=1,
-                max_value=total_found,
+                max_value=total_found - 1,
                 value=1,
                 step=1,
                 key="start_row"
@@ -131,7 +138,6 @@ with tab_search:
         st.dataframe(display_results, use_container_width=True)
     elif searched:
         st.warning("No matching records found. Check spelling/capitalization or try a wider range.")
-        
 
 # --- TAB 2: CRUD OPERATIONS ---
 with tab_crud:
