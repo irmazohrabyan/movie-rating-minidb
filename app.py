@@ -149,7 +149,8 @@ with tab_search:
         st.dataframe(display_results, use_container_width=True)
     elif searched:
         st.warning("No matching records found. Check spelling/capitalization or try a wider range.")
-        
+
+
 # --- TAB 2: CRUD OPERATIONS ---
 with tab_crud:
     st.subheader("Manage Rating Records")
@@ -194,6 +195,7 @@ with tab_crud:
                 }
                 if db.insert(record):
                     st.session_state["last_rid"] = int(new_rid)
+                    qe.__init__(db)
                     st.success("Record " + str(int(new_rid)) + " inserted successfully!")
                 else:
                     st.error("Rating ID " + str(int(new_rid)) + " already exists.")
@@ -205,6 +207,7 @@ with tab_crud:
         upd_rating = st.number_input("New Rating (1-5):", min_value=1, max_value=5, value=4, key="upd_rating")
         if st.button("Update Record", key="btn_update"):
             if db.update(int(upd_rid), new_year=int(upd_year), new_rating=int(upd_rating)):
+                qe.__init__(db)
                 st.success("Record " + str(int(upd_rid)) + " updated!")
             else:
                 st.warning("No record found with Rating ID " + str(int(upd_rid)) + ".")
@@ -214,10 +217,10 @@ with tab_crud:
         del_rid = st.number_input("Rating ID to delete:", min_value=1, value=default_del, step=1, key="del_rid")
         if st.button("Delete Record", key="btn_delete"):
             if db.delete(int(del_rid)):
+                qe.__init__(db)
                 st.success("Record " + str(int(del_rid)) + " deleted!")
             else:
                 st.warning("No record found with Rating ID " + str(int(del_rid)) + ".")
-
 # --- TAB 3: ANALYTICS & CHARTS ---
 with tab_analytics:
     st.subheader("Dataset Summary & Visualizations")
