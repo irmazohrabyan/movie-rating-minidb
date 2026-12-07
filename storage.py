@@ -44,21 +44,53 @@ class Storage:
 
                 self._add_to_indexes(record)
 
-    def _add_to_indexes(self, record):
-        id = record["rating_id"]
-        year = record["release_year"]
-        rating = record["rating"]
-        mid = record["movie_id"]
-        self.records.put(id, record)
+    def _symmetrize_graph(self):
+        adj = {m: set(self.movies.get(m)["related_movies"]) for m in self.movie_ids}
+        for m in self.movie_ids:
+            for n in list(adj[m]):
+                if n == m or n not in adj:
+                    adj[m].discard(n)
+                else:
+                    adj[n].add(m)
+        for m in self.movie_ids:
+            self.movies.get(m)["related_movies"] = sorted(adj[m])
 
+    def _index_ratings(self, record):
+        rid = record["rating_id"]
+        self.records.put(rid, record)
+        for tree, key in ((self.year_index, record["release_year"]), (self.rating_index, record["rating"])):
+            bucket = tree.get(key)
+            if bucket is None:
+                bucket = []
+                tree.put(key, bucket)
+            bucket.append(rid)
+
+    def _unindex_ratings(self, record):
+        rid = record["rating_id"]
+        for tree, key in ((self.year_index, record["release_year"]), (self.rating_index, record["rating"])):
+            bucket = tree.get(key)
+            if bucket is not None and rid in bucket:
+                bucket.remove(rid)
+                if not bucket:
+                    tree.remove(key)
+
+    def _link(self, a, b):
+        va, vb = self.movies.get(a), self.movies.get(b)
+        if va is None or vb is None or a == b:
+            return
+        if b not in va["related_movies"]:
+            va["related_movies"].append(b)
+        if a not in vb["related_movies"]:
+            vb["related_movies"].append(a)
+
+    def _add_to_indexes(self, record):
+        mid = record["movie_id"]
         if self.movies.get(mid) is None:
-            self.movies.put(mid, record)
+            self.movies.put(mid, {"movie_id": mid, "title": record["title"],
+                                  "release_year": record["release_year"], "genre": record["genre"],
+                                  "related_movies": [r for r in dict.fromkeys(record["related_movies"]) if r != mid]})
             self.movie_ids.append(mid)
-        else:
-            existing_rel = self.movies.get(mid).setdefault("related_movies", [])
-            for r_id in record.get("related_movies", []):
-                if r_id != mid and r_id not in existing_rel:
-                    existing_rel.append(r_id)
+        self._index_ratings(record)
 
         for r_id in record.get("related_movies", []):
             nbr_movie = self.movies.get(r_id)
@@ -86,16 +118,15 @@ class Storage:
         if self.records.get(record["rating_id"]) is not None:
             return False
         self._add_to_indexes(record)
+        for r in record.get("related_movies", []):
+            self._link(record["movie_id"], r)
         return True
 
     def update(self, rating_id, new_year=None, new_rating=None, new_title=None, new_genre=None, new_related=None):
         record = self.records.get(rating_id)
         if record is None:
             return False
-
-        self.year_index.get(record["release_year"]).remove(rating_id) # Removing from AVL index lists
-        self.rating_index.get(record["rating"]).remove(rating_id)
-
+        self._unindex_ratings(record)
         if new_year is not None:
             record["release_year"] = new_year
         if new_rating is not None:
@@ -106,37 +137,27 @@ class Storage:
             record["genre"] = new_genre
 
         mid = record["movie_id"]
-        movie_entry = self.movies.get(mid)
-
+        vertex = self.movies.get(mid)
         if new_related is not None:
-            clean_rel = list(dict.fromkeys(r_id for r_id in new_related if r_id != mid))
-            old_rel = list(movie_entry.get("related_movies", [])) if movie_entry is not None else list(record.get("related_movies", []))
-
-            for r_id in old_rel:
-                if r_id not in clean_rel:
-                    nbr = self.movies.get(r_id)
-                    if nbr is not None and mid in nbr.get("related_movies", []):
+            clean = [r for r in dict.fromkeys(new_related) if r != mid and self.movies.get(r) is not None]
+            for old in list(vertex["related_movies"]):
+                if old not in clean:
+                    nbr = self.movies.get(old)
+                    if mid in nbr["related_movies"]:
                         nbr["related_movies"].remove(mid)
-
-            record["related_movies"] = clean_rel
-            if movie_entry is not None:
-                movie_entry["related_movies"] = list(clean_rel)
-
-        if movie_entry is not None:
-            movie_entry["release_year"] = record["release_year"]
-            movie_entry["title"] = record["title"]
-            movie_entry["genre"] = record["genre"]
-
-        self._add_to_indexes(record) # Updating the hash map
+            vertex["related_movies"] = []
+            for r in clean:
+                self._link(mid, r)
+            record["related_movies"] = list(vertex["related_movies"])
+        vertex["release_year"], vertex["title"], vertex["genre"] = record["release_year"], record["title"], record["genre"]
+        self._index_ratings(record)
         return True
 
     def delete(self, rating_id):
         record = self.records.remove(rating_id)
         if record is None:
             return False
-
-        self.year_index.get(record["release_year"]).remove(rating_id)
-        self.rating_index.get(record["rating"]).remove(rating_id)
+        self._unindex_ratings(record)
         return True
 
     def get_all_records(self):
