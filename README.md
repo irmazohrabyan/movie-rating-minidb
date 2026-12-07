@@ -21,7 +21,7 @@ An in-memory database for **1,000,209 movie ratings**, written in pure Python wi
 
 * **Records:** 1,000,209 (7 attributes per record).
 * **Source:** MovieLens 1M ratings dataset (GroupLens Research, sourced via Kaggle), prepared in Google Colab and stored as `dataset.csv.gz`.
-* **Graph data (`related_movies`):** Bidirectional movie-similarity edges assigned across catalog movie IDs during dataset preparation and validated on insert/update to guarantee referential integrity.
+* **Graph data (`related_movies`):** related_movies edges come from the original dataset, an. Its movie IDs were matched to MovieLens movie_ids, [N] unmatched movies were dropped, and edges were made bidirectional with self-links removed, giving [E] edges (average degree [d]). Edges are validated on insert/update to guarantee referential integrity..
 
 ---
 
