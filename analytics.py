@@ -91,18 +91,18 @@ class Analytics:
         plt.axis("equal")
         plt.title("Rating distribution")
         return fig
-
     def plot_histogram(self):
         # histogram of movie average ratings
         averages = []
         for m in self.movie_stats():
             averages.append(m["avg"])
 
+        fig = plt.figure(figsize=(6, 4))
         plt.hist(averages, bins=20, color="skyblue", edgecolor="black")
         plt.title("Movie average ratings")
         plt.xlabel("Average rating")
         plt.ylabel("Number of movies")
-        plt.show()
+        return fig
 
     def plot_scatter(self):
         # scatter plot - popularity and average rating
@@ -113,11 +113,12 @@ class Analytics:
                 x.append(m["count"])
                 y.append(m["avg"])
 
+        fig = plt.figure(figsize=(6, 4))
         plt.scatter(x, y, s=8, color="purple")
         plt.title("Popularity vs average rating")
         plt.xlabel("Number of ratings")
         plt.ylabel("Average rating")
-        plt.show()
+        return fig
 
     def plot_top_movies(self):
         # bar chart - top 10 most rated movies
@@ -126,13 +127,13 @@ class Analytics:
         names = [m["title"] for m in top]
         values = [m["count"] for m in top]
 
+        fig = plt.figure(figsize=(8, 4))
         plt.barh(names, values, color="teal")
         plt.title("Top 10 most rated movies")
         plt.xlabel("Number of ratings")
-        plt.show()
+        plt.tight_layout()
+        return fig
 
     def plot_all(self):
-        self.plot_rating_pie()
-        self.plot_histogram()
-        self.plot_scatter()
-        self.plot_top_movies()
+        return [self.plot_rating_pie(), self.plot_histogram(),
+                self.plot_scatter(), self.plot_top_movies()]
