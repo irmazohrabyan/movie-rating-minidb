@@ -24,7 +24,7 @@ Author: **Irma Zohrabyan**
 
 * **Records:** 1,000,209 (7 attributes per record).
 * **Source:** MovieLens 1M ratings (GroupLens), file `dataset.csv.gz`.
-* **Graph data:** **(related_movies): Synthetic bidirectional movie-similarity edges assigned across catalog movie IDs during dataset preparation and validated on insert/update to guarantee referential integrity.**
+* **Graph data:** **(related_movies):** Synthetic bidirectional movie-similarity edges assigned across catalog movie IDs during dataset preparation and validated on insert/update to guarantee referential integrity.
 
 ## 2. Project structure
 
