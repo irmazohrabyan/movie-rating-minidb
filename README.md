@@ -6,8 +6,7 @@ It supports search, insertion, deletion, modification, range queries, graph
 operations (related movies), analytics, and a small Streamlit interface.
 
 Course: DS115 - Data Structures/Algorithms in Data Science
-Author: **Irma Zohrabyan
-**
+Author: **Irma Zohrabyan**
 
 ---
 
