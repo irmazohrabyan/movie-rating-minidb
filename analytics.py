@@ -78,19 +78,18 @@ class Analytics:
                 at_least_hundred_ratings.append(m)
         return self._top_ten(at_least_hundred_ratings, "avg")
 
-
     def plot_rating_pie(self):
-        # pie chart: share of each star rating
         counts = self.rating_stats()["counts"]
         labels = ["1 star", "2 stars", "3 stars", "4 stars", "5 stars"]
         values = [counts[1], counts[2], counts[3], counts[4], counts[5]]
         colors = ["red", "orange", "gold", "yellowgreen", "green"]
 
-        fig = plt.figure(figsize=(5, 5))
-        plt.pie(values, labels=labels, colors=colors, autopct="%1.1f%%", startangle=90)
-        plt.axis("equal")
-        plt.title("Rating distribution")
+        fig, ax = plt.subplots(figsize=(5, 5))
+        ax.pie(values, labels=labels, colors=colors, autopct="%1.1f%%", startangle=90)
+        ax.set_aspect("equal")   # forces a perfect circle
+        ax.set_title("Rating distribution")
         return fig
+        
     def plot_histogram(self):
         # histogram of movie average ratings
         averages = []
