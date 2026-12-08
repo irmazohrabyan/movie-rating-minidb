@@ -82,7 +82,7 @@ class Storage:
             va["related_movies"].append(b)
         if a not in vb["related_movies"]:
             vb["related_movies"].append(a)
-
+            
     def _add_to_indexes(self, record):
         mid = record["movie_id"]
         if self.movies.get(mid) is None:
@@ -91,25 +91,6 @@ class Storage:
                                   "related_movies": [r for r in dict.fromkeys(record["related_movies"]) if r != mid]})
             self.movie_ids.append(mid)
         self._index_ratings(record)
-
-        for r_id in record.get("related_movies", []):
-            nbr_movie = self.movies.get(r_id)
-            if nbr_movie is not None and r_id != mid:
-                nbr_rel = nbr_movie.setdefault("related_movies", [])
-                if mid not in nbr_rel:
-                    nbr_rel.append(mid)
-
-        year_list = self.year_index.get(year)
-        if year_list is None:
-            year_list = []
-            self.year_index.put(year, year_list)
-        year_list.append(id)
-
-        rating_list = self.rating_index.get(rating)
-        if rating_list is None:
-            rating_list = []
-            self.rating_index.put(rating, rating_list)
-        rating_list.append(id)
 
     def get(self, rating_id):
         return self.records.get(rating_id)
