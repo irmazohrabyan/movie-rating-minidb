@@ -24,7 +24,6 @@ class Indexing:
             bucket.append(rid)
 
     def remove(self, record):
-        """Remove a record from every tree (call BEFORE changing its fields)."""
         rid = record["rating_id"]
         for tree, key in self._entries(record):
             bucket = tree.get(key)
@@ -35,7 +34,6 @@ class Indexing:
 
     @staticmethod
     def _range(tree, low, high):
-        """rating_ids with low <= key <= high. sub_map excludes its upper bound, so use high + 1."""
         ids = []
         for entry in tree.sub_map(low, high + 1):
             ids.extend(entry.value)
