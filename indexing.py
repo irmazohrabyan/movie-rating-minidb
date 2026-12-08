@@ -1,5 +1,6 @@
 from ds_collection import AVLTreeMap
 
+
 class Indexing:
     def __init__(self):
         self.year_index = AVLTreeMap()
@@ -7,11 +8,13 @@ class Indexing:
         self.movie_index = AVLTreeMap()
 
     def _entries(self, record):
+        """(tree, key) pairs under which this record is indexed."""
         return ((self.year_index, record["release_year"]),
                 (self.rating_index, record["rating"]),
                 (self.movie_index, record["movie_id"]))
 
     def add(self, record):
+        """Index a record in every tree."""
         rid = record["rating_id"]
         for tree, key in self._entries(record):
             bucket = tree.get(key)
@@ -21,15 +24,17 @@ class Indexing:
             bucket.append(rid)
 
     def remove(self, record):
+        """Remove a record from every tree (call BEFORE changing its fields)."""
         rid = record["rating_id"]
         for tree, key in self._entries(record):
             bucket = tree.get(key)
             if bucket is not None and rid in bucket:
                 bucket.remove(rid)
                 if not bucket:
-                    tree.remove(key) # No empty keys
+                    tree.remove(key)       # no empty keys
 
-    def _range(tree, low, high):
+    def _range(self, tree, low, high):
+        """rating_ids with low <= key <= high. sub_map excludes its upper bound, so use high + 1."""
         ids = []
         for entry in tree.sub_map(low, high + 1):
             ids.extend(entry.value)
