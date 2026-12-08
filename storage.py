@@ -43,7 +43,8 @@ class Storage:
                 }
 
                 self._add_to_indexes(record)
-
+        self._symmetrize_graph()
+        
     def _symmetrize_graph(self):
         adj = {m: set(self.movies.get(m)["related_movies"]) for m in self.movie_ids}
         for m in self.movie_ids:
