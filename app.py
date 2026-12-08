@@ -1,3 +1,4 @@
+
 import streamlit as st
 import matplotlib.pyplot as plt
 from storage import Storage
@@ -7,7 +8,7 @@ from graph import MovieGraph
 
 st.set_page_config(page_title="Movie Rating Mini-DB", layout="wide")
 
-MAX_SORT = 400000   # sorting more results than this would be too slow
+MAX_SORT = 400000   # above this size, Python's built-in sorted() is used instead of the custom merge sort
 
 
 def format_title(title):
@@ -29,14 +30,16 @@ def format_rows(rows):
         out.append(row)
     return out
 
+
 def sort_key(field):
     """Sort titles the way they are displayed ('The Matrix', not 'Matrix, The')."""
     if field == "title":
         return lambda r: format_title(r["title"]).lower()
     return lambda r: r[field]
 
+
 @st.cache_resource
-def init_system(version="v7"):
+def init_system(version="v8"):
     db = Storage("dataset.csv.gz")
     db.load_data()
     qe = QueryEngine(db)
@@ -66,11 +69,10 @@ def set_feedback(kind, payload):
 
 
 def refresh():
-    """Rebuild the helper structures after the data changed."""
-    qe.__init__(db)
-    graph.__init__(db)
-    analytics.__init__(db, qe)
-    st.session_state["data_version"] += 1   # makes the cached charts/tables refresh
+    """Called after the data changed. The title/genre indexes and the statistics are updated
+    incrementally by the caller (add_record / remove_record / update_record), and the graph reads
+    the storage directly, so only the cached charts and tables have to be refreshed."""
+    st.session_state["data_version"] += 1
 
 
 def choose_count(total, label):
@@ -115,6 +117,9 @@ def get_figures(version):
             make_figure(analytics.plot_scatter),
             make_figure(analytics.plot_histogram),
             make_figure(analytics.plot_top_movies)]
+    for ax in figs[0].axes:
+        ax.set_aspect("equal", adjustable="box")   # the pie must be a circle
+    figs[0].set_size_inches(5, 5)
     plt.close("all")
     return figs
 
@@ -241,6 +246,8 @@ with tab_crud:
                     "related_movies": clean_related
                 }
                 if db.insert(record):
+                    qe.add_record(record)          # O(1): title + genre indexes
+                    analytics.add_record(record)   # O(1): running statistics
                     st.session_state["last_rid"] = int(new_rid)
                     refresh()
                     set_feedback("success", "Inserted '" + format_title(new_title.strip())
@@ -313,37 +320,16 @@ with tab_crud:
                     if not changes:
                         set_feedback("warning", "Nothing to update: all values are the same as before.")
                     else:
-                        # 1. remove the record from the old AVL index lists
-                        db.year_index.get(existing["release_year"]).remove(upd_rid)
-                        db.rating_index.get(existing["rating"]).remove(upd_rid)
+                        old_state = dict(existing)   # values before the update (for the helper indexes)
 
-                        # 2. change the fields
-                        existing["release_year"] = int(upd_year)
-                        existing["rating"] = int(upd_rating)
-                        existing["genre"] = upd_genre.strip()
-                        existing["title"] = new_title_text
+                        # Storage.update re-indexes the AVL trees and keeps the graph links in sync
+                        db.update(upd_rid, new_year=int(upd_year), new_rating=int(upd_rating),
+                                  new_title=new_title_text, new_genre=upd_genre.strip(), new_related=clean_rel)
+                        existing = db.get(upd_rid)
 
-                        # 3. keep the graph links in sync (links go both ways)
-                        for r_id in removed:
-                            neighbour = db.movies.get(r_id)
-                            if neighbour is not None and mid in neighbour.get("related_movies", []):
-                                neighbour["related_movies"].remove(mid)
-                        for r_id in added:
-                            neighbour = db.movies.get(r_id)
-                            if neighbour is not None:
-                                links = neighbour.setdefault("related_movies", [])
-                                if mid not in links:
-                                    links.append(mid)
-
-                        existing["related_movies"] = clean_rel
-                        if node is not None:
-                            node["related_movies"] = list(clean_rel)
-                            node["release_year"] = existing["release_year"]
-                            node["title"] = existing["title"]
-                            node["genre"] = existing["genre"]
-
-                        # 4. put it back into the hash map and the AVL indexes
-                        db._add_to_indexes(existing)
+                        qe.remove_record(old_state)                          # title/genre indexes: old values out
+                        qe.add_record(existing)                              # new values in
+                        analytics.update_record(old_state["rating"], existing)
 
                         st.session_state["last_rid"] = upd_rid
                         refresh()
@@ -358,6 +344,8 @@ with tab_crud:
         if st.button("Delete Record"):
             old_rec = db.get(del_rid)
             if old_rec is not None and db.delete(del_rid):
+                qe.remove_record(old_rec)
+                analytics.remove_record(old_rec)
                 refresh()
                 set_feedback("success", "Deleted Rating ID " + str(del_rid) + " ("
                              + format_title(old_rec["title"]) + ", " + str(old_rec["release_year"])
