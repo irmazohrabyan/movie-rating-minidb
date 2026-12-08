@@ -7,13 +7,11 @@ class Indexing:
         self.movie_index = AVLTreeMap()
 
     def _entries(self, record):
-        """(tree, key) pairs under which this record is indexed."""
         return ((self.year_index, record["release_year"]),
                 (self.rating_index, record["rating"]),
                 (self.movie_index, record["movie_id"]))
 
     def add(self, record):
-        """Index a record in every tree."""
         rid = record["rating_id"]
         for tree, key in self._entries(record):
             bucket = tree.get(key)
