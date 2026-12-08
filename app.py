@@ -36,7 +36,7 @@ def sort_key(field):
     return lambda r: r[field]
 
 @st.cache_resource
-def init_system(version="v6"):
+def init_system(version="v7"):
     db = Storage("dataset.csv.gz")
     db.load_data()
     qe = QueryEngine(db)
