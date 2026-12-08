@@ -5,23 +5,33 @@ class Analytics:
     def __init__(self, storage, query_engine):
         self.storage = storage
         self.qe = query_engine
+        # running totals, built once in O(R) and then updated in O(1) per inserted record
+        self.counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+        self.movies = {}   # movie_id -> {"title", "count", "sum"}
+        for r in self.storage.get_all_records():
+            self.add_record(r)
+
+    def add_record(self, r):
+        """Include one new rating in the statistics: O(1)."""
+        self.counts[r["rating"]] += 1
+        m = self.movies.get(r["movie_id"])
+        if m is None:
+            m = {"title": r["title"], "count": 0, "sum": 0}
+            self.movies[r["movie_id"]] = m
+        m["count"] += 1
+        m["sum"] += r["rating"]
 
     def rating_stats(self):
-        counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
-        total = 0
-        s = 0
-
-        for r in self.storage.get_all_records():
-            counts[r["rating"]] += 1
-            total += 1
-            s += r["rating"]
+        counts = dict(self.counts)
+        total = sum(counts.values())
+        s = sum(star * n for star, n in counts.items())
 
         lowest = 1 # Lowest star that has at least 1 rating
-        while counts[lowest] == 0:
+        while lowest < 5 and counts[lowest] == 0:
             lowest += 1
 
         highest = 5 # Highest star that has at least one rating
-        while counts[highest] == 0:
+        while highest > 1 and counts[highest] == 0:
             highest -= 1
 
         # finding median by going through all stars until passing the middle
@@ -33,24 +43,16 @@ class Analytics:
                 median = star
                 break
 
-        return {"min": lowest, "max": highest, "average": round(s / total, 2),
+        return {"min": lowest, "max": highest, "average": round(s / total, 2) if total else 0,
                 "median": median, "counts": counts}
 
-
     def movie_stats(self):
-        # for each movie: title, number of ratings, average rating
-        movies = {}
-        for r in self.storage.get_all_records():
-            m = r["movie_id"]
-            if m not in movies:
-                movies[m] = {"title": r["title"], "count": 0, "sum": 0}
-            movies[m]["count"] += 1
-            movies[m]["sum"] += r["rating"]
-
-        result = [] # Calculating the average of each movie
-        for m in movies:
-            movies[m]["avg"] = round(movies[m]["sum"] / movies[m]["count"], 2)
-            result.append(movies[m])
+        # for each movie: title, number of ratings, average rating (O(M), not O(R))
+        result = []
+        for m in self.movies.values():
+            if m["count"] > 0:
+                result.append({"title": m["title"], "count": m["count"], "sum": m["sum"],
+                               "avg": round(m["sum"] / m["count"], 2)})
         return result
 
     def _top_ten(self, items, field):
@@ -78,30 +80,31 @@ class Analytics:
                 at_least_hundred_ratings.append(m)
         return self._top_ten(at_least_hundred_ratings, "avg")
 
+
     def plot_rating_pie(self):
+        # pie chart: share of each star rating
         counts = self.rating_stats()["counts"]
         labels = ["1 star", "2 stars", "3 stars", "4 stars", "5 stars"]
         values = [counts[1], counts[2], counts[3], counts[4], counts[5]]
         colors = ["red", "orange", "gold", "yellowgreen", "green"]
 
-        fig, ax = plt.subplots(figsize=(5, 5))
-        ax.pie(values, labels=labels, colors=colors, autopct="%1.1f%%", startangle=90)
-        ax.set_aspect("equal")   # forces a perfect circle
-        ax.set_title("Rating distribution")
+        fig = plt.figure(figsize=(5, 5))
+        plt.pie(values, labels=labels, colors=colors, autopct="%1.1f%%", startangle=90)
+        plt.axis("equal")
+        plt.title("Rating distribution")
         return fig
-        
+
     def plot_histogram(self):
         # histogram of movie average ratings
         averages = []
         for m in self.movie_stats():
             averages.append(m["avg"])
 
-        fig = plt.figure(figsize=(6, 4))
         plt.hist(averages, bins=20, color="skyblue", edgecolor="black")
         plt.title("Movie average ratings")
         plt.xlabel("Average rating")
         plt.ylabel("Number of movies")
-        return fig
+        plt.show()
 
     def plot_scatter(self):
         # scatter plot - popularity and average rating
@@ -112,12 +115,11 @@ class Analytics:
                 x.append(m["count"])
                 y.append(m["avg"])
 
-        fig = plt.figure(figsize=(6, 4))
         plt.scatter(x, y, s=8, color="purple")
         plt.title("Popularity vs average rating")
         plt.xlabel("Number of ratings")
         plt.ylabel("Average rating")
-        return fig
+        plt.show()
 
     def plot_top_movies(self):
         # bar chart - top 10 most rated movies
@@ -126,13 +128,13 @@ class Analytics:
         names = [m["title"] for m in top]
         values = [m["count"] for m in top]
 
-        fig = plt.figure(figsize=(8, 4))
         plt.barh(names, values, color="teal")
         plt.title("Top 10 most rated movies")
         plt.xlabel("Number of ratings")
-        plt.tight_layout()
-        return fig
+        plt.show()
 
     def plot_all(self):
-        return [self.plot_rating_pie(), self.plot_histogram(),
-                self.plot_scatter(), self.plot_top_movies()]
+        self.plot_rating_pie()
+        self.plot_histogram()
+        self.plot_scatter()
+        self.plot_top_movies()
