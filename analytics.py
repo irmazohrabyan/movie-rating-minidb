@@ -1,3 +1,4 @@
+
 import matplotlib.pyplot as plt
 
 
@@ -20,6 +21,21 @@ class Analytics:
             self.movies[r["movie_id"]] = m
         m["count"] += 1
         m["sum"] += r["rating"]
+
+    def remove_record(self, r):
+        """Take one deleted rating out of the statistics: O(1)."""
+        self.counts[r["rating"]] -= 1
+        m = self.movies[r["movie_id"]]
+        m["count"] -= 1
+        m["sum"] -= r["rating"]
+
+    def update_record(self, old_rating, r):
+        """r already holds the new values; old_rating is the rating before the update: O(1)."""
+        self.counts[old_rating] -= 1
+        self.counts[r["rating"]] += 1
+        m = self.movies[r["movie_id"]]
+        m["sum"] += r["rating"] - old_rating
+        m["title"] = r["title"]
 
     def rating_stats(self):
         counts = dict(self.counts)
