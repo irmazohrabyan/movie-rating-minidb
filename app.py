@@ -7,7 +7,7 @@ from graph import MovieGraph
 
 st.set_page_config(page_title="Movie Rating Mini-DB", layout="wide")
 
-MAX_SORT = 50000   # sorting more results than this would be too slow
+MAX_SORT = 400000   # sorting more results than this would be too slow
 
 
 def format_title(title):
@@ -29,6 +29,11 @@ def format_rows(rows):
         out.append(row)
     return out
 
+def sort_key(field):
+    """Sort titles the way they are displayed ('The Matrix', not 'Matrix, The')."""
+    if field == "title":
+        return lambda r: format_title(r["title"]).lower()
+    return lambda r: r[field]
 
 @st.cache_resource
 def init_system(version="v6"):
@@ -167,9 +172,9 @@ with tab_search:
     results = [r for r in results if r is not None]
 
     if 0 < len(results) <= MAX_SORT:
-        results = qe.sort_by(results, key=sort_field, reverse=not ascending)
+        results = qe.sort_by(results, key=sort_key(sort_field), reverse=not ascending)   # custom merge sort
     elif len(results) > MAX_SORT:
-        st.caption("More than " + str(MAX_SORT) + " results, so they are not sorted.")
+        results = sorted(results, key=sort_key(sort_field), reverse=not ascending)       # too many for the pure-Python merge sort
 
     st.write("**Found " + str(len(results)) + " matching records**")
     if results:
