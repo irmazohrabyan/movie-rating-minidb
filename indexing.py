@@ -1,6 +1,5 @@
 from ds_collection import AVLTreeMap
 
-
 class Indexing:
     def __init__(self):
         self.year_index = AVLTreeMap()
@@ -32,7 +31,6 @@ class Indexing:
                 if not bucket:
                     tree.remove(key) # No empty keys
 
-    @staticmethod
     def _range(tree, low, high):
         ids = []
         for entry in tree.sub_map(low, high + 1):
