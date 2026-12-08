@@ -2,15 +2,6 @@ from ds_collection import AVLTreeMap
 
 
 class Indexing:
-    """All AVL-tree indexes of the database.
-
-    Every tree maps a key to a list of matching rating_ids (never to full records):
-        year_index    release_year -> [rating_id, ...]
-        rating_index  rating       -> [rating_id, ...]
-        movie_index   movie_id     -> [rating_id, ...]   (all ratings of one movie)
-    Records themselves live once, in Storage.records.
-    """
-
     def __init__(self):
         self.year_index = AVLTreeMap()
         self.rating_index = AVLTreeMap()
@@ -22,7 +13,6 @@ class Indexing:
                 (self.rating_index, record["rating"]),
                 (self.movie_index, record["movie_id"]))
 
-    # ---------------------------------------------------------------- maintenance
     def add(self, record):
         """Index a record in every tree."""
         rid = record["rating_id"]
@@ -41,9 +31,8 @@ class Indexing:
             if bucket is not None and rid in bucket:
                 bucket.remove(rid)
                 if not bucket:
-                    tree.remove(key)       # no empty keys left in the tree
+                    tree.remove(key) # No empty keys
 
-    # -------------------------------------------------------------------- queries
     @staticmethod
     def _range(tree, low, high):
         """rating_ids with low <= key <= high. sub_map excludes its upper bound, so use high + 1."""
