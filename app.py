@@ -460,4 +460,4 @@ with tab_graph:
                     st.warning(
                         f"No path found between [{src_id}] {format_title(src_movie['title'])} "
                         f"and [{dst_id}] {format_title(dst_movie['title'])}."
-                    ) str(src_id) + " and Movie ID " + str(dst_id) + ".")
+                    )
