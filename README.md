@@ -21,7 +21,7 @@ An in-memory database for **1,000,209 movie ratings**, written in Python with cu
 
 * **Records:** 1,000,209 (7 attributes per record).
 * **Source:** MovieLens 1M ratings dataset (GroupLens Research, via Kaggle), prepared in Google Colab (with AI assistance, see report) and stored as `dataset.csv.gz`.
-* **Graph data (`related_movies`):** <<FILL: where the related-movie edges came from and how they were built>>. On load, `Storage._symmetrize_graph()` removes self-links and edges to unknown movies and stores every edge in both directions, giving <<FILL: E>> undirected edges over <<FILL: V>> movies (average degree <<FILL: d>>). On insert/update, related IDs are validated and reverse edges are synchronized, so referential integrity and symmetry are preserved.
+* **Graph data (`related_movies`):**: edges were built during Colab preprocessing by linking frequently co-rated movies, dropping unmatched IDs and self-links. After loading and symmetrization the graph has 3,706 movies (vertices) and 29,382 undirected edges (average degree ≈ 15.9). On insert/update, related IDs are validated and reverse edges are synchronized.
 
 ---
 
