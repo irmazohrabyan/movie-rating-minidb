@@ -396,6 +396,7 @@ with tab_analytics:
         st.pyplot(figs[2])
         st.pyplot(figs[3])
 
+# =============== TAB 4: GRAPH ===============
 with tab_graph:
     st.subheader("Movie Similarity Graph")
     graph_mode = st.radio(
