@@ -396,7 +396,6 @@ with tab_analytics:
         st.pyplot(figs[2])
         st.pyplot(figs[3])
 
-# =============== TAB 4: GRAPH ===============
 with tab_graph:
     st.subheader("Movie Similarity Graph")
     graph_mode = st.radio(
@@ -412,19 +411,21 @@ with tab_graph:
         if st.button("Run BFS Traversal"):
             start_movie = db.movies.get(start_id)
             if not start_movie:
-                st.error("Movie ID " + str(start_id) + " not found in database.")
+                st.error(f"Movie ID {start_id} not found in database.")
             else:
-                st.info("Starting from: **[" + str(start_id) + "] " + format_title(start_movie["title"]) + "**")
+                st.info(f"Starting from: **[{start_id}] {format_title(start_movie['title'])}**")
                 reachable = sorted(graph.reachable_within_hops(start_id, max_hops))
                 if reachable:
                     rows = []
                     for dist, mid, title in reachable:
                         rows.append({"Hops": dist, "Movie ID": mid, "Title": format_title(title)})
-                    st.write(str(len(rows)) + " movies found")
+                    st.write(f"{len(rows)} movies found")
                     graph_n = choose_count(len(rows), "How many related movies to show (max = number found):")
                     st.dataframe(rows[:graph_n], width="stretch")
+                elif not start_movie.get("related_movies"):
+                    st.warning(f"No movies are related to [{start_id}] {format_title(start_movie['title'])}.")
                 else:
-                    st.warning("No reachable related movies found within the given hop count.")
+                    st.warning(f"No reachable related movies found within {max_hops} hop(s).")
 
     else:
         c1, c2 = st.columns(2)
@@ -443,4 +444,20 @@ with tab_graph:
                 st.success("Shortest Path (" + str(len(nice_path) - 1) + " hops):")
                 st.write(" ➡️ ".join(nice_path))
             else:
-                st.warning("No path exists between Movie ID " + str(src_id) + " and Movie ID " + str(dst_id) + ".")
+                src_movie = db.movies.get(src_id)
+                dst_movie = db.movies.get(dst_id)
+                if not src_movie and not dst_movie:
+                    st.warning(f"Path not found: neither Movie ID {src_id} nor Movie ID {dst_id} exists in the database.")
+                elif not src_movie:
+                    st.warning(f"Path not found: Source Movie ID {src_id} does not exist in the database.")
+                elif not dst_movie:
+                    st.warning(f"Path not found: Target Movie ID {dst_id} does not exist in the database.")
+                elif not src_movie.get("related_movies"):
+                    st.warning(
+                        f"Path not found: [{src_id}] {format_title(src_movie['title'])} has no related movies."
+                    )
+                else:
+                    st.warning(
+                        f"No path found between [{src_id}] {format_title(src_movie['title'])} "
+                        f"and [{dst_id}] {format_title(dst_movie['title'])}."
+                    ) str(src_id) + " and Movie ID " + str(dst_id) + ".")
